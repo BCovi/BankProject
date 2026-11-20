@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bank - Dice Game</title>
+
+<style>
+  /* ---------- Basic page look ---------- */
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    background: #4a4a4a7a;
+    color: #222;
+    margin: 0;
+    padding: 20px;
+  }
+  .container {
+    max-width: 500px;
+    margin: 0 auto;
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  }
+  h1 { text-align: center; margin-top: 0; }
+  h2 { margin-bottom: 8px; }
+
+  button {
+    font-size: 16px;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: #3b6fd4;
+    color: white;
+  }
+  button:hover:not(:disabled) { background: #2d58ab; }
+  button:disabled { background: #b8bfcc; cursor: not-allowed; }
+  button.green { background: #2f9e5a; }
+  button.green:hover:not(:disabled) { 
+    background: #1b6529; 
+    animation-name: myAnimation;
+    animation-duration: 1.5s;
+    transform: scale(1.2);
+  }
+  button.gray { background: #777; }
+
+  input[type="text"], input[type="number"] {
+    font-size: 16px;
+    padding: 8px;
+    border: 1px solid #bbb;
+    border-radius: 6px;
+  }
+
+  /* ---------- Setup screen ---------- */
+  .player-input-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .player-input-row input { flex: 1; }
+  .setup-buttons { margin: 12px 0; display: flex; gap: 8px; }
+
+  /* ---------- Game screen ---------- */
+  .info-bar {
+    display: flex;
+    justify-content: space-between;
+    text-align: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .info-box {
+    flex: 1;
+    background: #eef1f7;
+    border-radius: 8px;
+    padding: 10px;
+  }
+
+  .info-box .label { font-size: 13px; color: #555; }
+  .info-box .value { font-size: 24px; font-weight: bold; }
+  .pot-value { 
+    color: #c27a00; 
+  }
+
+  .dice-area { text-align: center; margin: 20px 0; }
+
+  @keyframes myAnimation {  
+    0%   {transform: scale(1);}
+    100%   {transform: scale(1.2);}
+  }
+
+  .die {
+    display: inline-block;
+    width: 80px;
+    height: 80x;
+    line-height: 80px;
+    margin: 0 6px;
+    font-size: 40px;
+    font-weight: bold;
+    color: rgb(0, 0, 0);
+    border: 3px solid #333;
+    border-radius: 10px;
+    background: #fff;
+  }
+
+
+  .message {
+    text-align: center;
+    min-height: 24px;
+    margin: 8px 0 16px;
+    font-weight: bold;
+  }
+
+  table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+  th, td { padding: 8px; text-align: left; border-bottom: 1px solid #e3e3e3; }
+  tr.active-player { background: #fff6d6; }
+  .banked-tag { color: #2f9e5a; font-weight: bold; }
+
+  .action-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .hidden { display: none; }
+</style>
+</head>
+
+<body>
+<div class="container">
+  <h1>🎲 Bank</h1>
+
+  <!-- ================= SETUP SCREEN ================= -->
+  <div id="setup-screen">
+    <h2>Players</h2>
+    <div id="player-inputs"></div>
+    <div class="setup-buttons">
+      <button class="gray" onclick="addPlayerInput()">+ Add Player</button>
+      <button class="gray" onclick="removePlayerInput()">– Remove Player</button>
+    </div>
+
+    <h2>Number of Rounds</h2>
+    <input type="number" id="rounds-input" value="10" min="1" max="50">
+
+    <p><button class="green" onclick="startGame()">Start Game</button></p>
+  </div>
+
+  <!-- ================= GAME SCREEN ================= -->
+  <div id="game-screen" class="hidden">
+
+    <!-- Round / Roller / Pot -->
+    <div class="info-bar">
+      <div class="info-box">
+        <div class="label">Round</div>
+        <div class="value" id="round-display"></div>
+      </div>
+      <div class="info-box">
+        <div class="label">Roller</div>
+        <div class="value" id="roller-display"></div>
+      </div>
+      <div class="info-box">
+        <div class="label">Pot (the "bank")</div>
+        <div class="value pot-value" id="pot-display"></div>
+      </div>
+    </div>
+
+    <!-- The two dice -->
+    <div class="dice-area">
+      <span class="die" id="die1">?</span>
+      <span class="die" id="die2">?</span>
+    </div>
+
+    <!-- Message about what just happened -->
+    <div class="message" id="message"></div>
+
+    <!-- Scoreboard with checkboxes for banking -->
+    <table>
+      <thead>
+        <tr><th>Bank?</th><th>Player</th><th>Score</th><th>This round</th></tr>
+      </thead>
+      <tbody id="scoreboard"></tbody>
+    </table>
+
+    <!-- Buttons -->
+    <div class="action-row">
+      <button id="roll-btn" onclick="rollDice()">Roll Dice</button>
+      <button id="bank-btn" class="green" onclick="bankSelected()">Bank Selected Players</button>
+      <button id="next-btn" class="hidden" onclick="nextRound()">Next Round</button>
+      <button id="new-game-btn" class="gray hidden" onclick="newGame()">New Game</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   GAME STATE
+   These variables hold everything the game needs to remember.
+   ========================================================= */
+let players = [];          // each player: { name, score, banked }
+let totalRounds = 10;      // how many rounds this game lasts
+let currentRound = 1;      // which round we're on
+let pot = 0;               // the current "bank" total for this round
+let rollCount = 0;         // how many rolls have happened this round
+let rollerIndex = 0;       // index of the player whose turn it is to roll
+let roundOver = false;     // true once everyone banked or a 7 ended the round
+let gameOver = false;      // true after the final round finishes
+let message = "";          // text shown under the dice
+
+/* =========================================================
+   SETUP SCREEN FUNCTIONS
+   ========================================================= */
+
+// Start with two empty name boxes
+window.onload = function () {
+  addPlayerInput();
+  addPlayerInput();
+};
+
+// Add one more name box
+function addPlayerInput() {
+  const container = document.getElementById("player-inputs");
+  const number = container.children.length + 1;
+
+  const row = document.createElement("div");
+  row.className = "player-input-row";
+  row.innerHTML = '<input type="text" placeholder="Player ' + number + ' name">';
+  container.appendChild(row);
+}
+
+// Remove the last name box (keep at least one)
+function removePlayerInput() {
+  const container = document.getElementById("player-inputs");
+  if (container.children.length > 1) {
+    container.removeChild(container.lastChild);
+  }
+}
+
+// Read the names + rounds, then switch to the game screen
+function startGame() {
+  const inputs = document.querySelectorAll("#player-inputs input");
+  players = [];
+
+  for (let i = 0; i < inputs.length; i++) {
+    let name = inputs[i].value.trim();
+    if (name === "") {
+      name = "Player " + (i + 1);   // default name if left blank
+    }
+    players.push({ name: name, score: 0, banked: false });
+  }
+
+  totalRounds = parseInt(document.getElementById("rounds-input").value);
+  if (isNaN(totalRounds) || totalRounds < 1) {
+    totalRounds = 10;
+  }
+
+  // Reset all game values
+  currentRound = 1;
+  rollerIndex = 0;
+  gameOver = false;
+  startRound();
+
+  document.getElementById("setup-screen").classList.add("hidden");
+  document.getElementById("game-screen").classList.remove("hidden");
+  render();
+}
+
+// Go back to the setup screen
+function newGame() {
+  document.getElementById("game-screen").classList.add("hidden");
+  document.getElementById("setup-screen").classList.remove("hidden");
+}
+
+/* =========================================================
+   ROUND LOGIC
+   ========================================================= */
+
+// Reset everything that is "per round"
+function startRound() {
+  pot = 0;
+  rollCount = 0;
+  roundOver = false;
+  message = "Round " + currentRound + " begins! Pot starts at 0.";
+  for (let i = 0; i < players.length; i++) {
+    players[i].banked = false;   // everyone can bank again
+  }
+}
+
+// Called when the "Next Round" button is clicked
+function nextRound() {
+  currentRound++;
+  startRound();
+  render();
+}
+
+// Round ends: either everyone banked or a 7 was rolled
+function endRound(reason) {
+  roundOver = true;
+  message = reason;
+
+  if (currentRound >= totalRounds) {
+    gameOver = true;
+  }
+}
+
+/* =========================================================
+   ROLLING THE DICE
+   ========================================================= */
+
+// Returns a random number from 1 to 6
+function rollOneDie() {
+  return Math.floor(Math.random() * 6) + 1;
+}
+
+function rollDice() {
+  if (roundOver || gameOver) return;
+
+  const die1 = rollOneDie();
+  const die2 = rollOneDie();
+  const sum = die1 + die2;
+  const isDouble = (die1 === die2);
+
+  rollCount++;
+
+  // Show the dice on screen
+  document.getElementById("die1").textContent = die1;
+  document.getElementById("die2").textContent = die2;
+
+  const rollerName = players[rollerIndex].name;
+  let ended = false;
+
+  if (rollCount <= 3) {
+    // ----- FIRST THREE ROLLS -----
+    if (sum === 7) {
+      pot += 70;                       // a 7 is worth 70 points
+      message = rollerName + " rolled a 7! +70 points (early roll bonus).";
+    } else {
+      pot += sum;                      // everything else (including doubles) is face value
+      message = rollerName + " rolled " + sum + ". +" + sum + " points.";
+    }
+  } else {
+    // ----- AFTER THE FIRST THREE ROLLS -----
+    if (sum === 7) {
+      pot = 0;                         // 7 wipes out the pot
+      ended = true;
+      endRound(rollerName + " rolled a 7! The pot is lost and the round is over.");
+    } else if (isDouble) {
+      pot = pot * 2;                   // doubles double the pot
+      message = rollerName + " rolled doubles (" + die1 + " + " + die2 + ")! Pot doubled!";
+    } else {
+      pot += sum;
+      message = rollerName + " rolled " + sum + ". +" + sum + " points.";
+    }
+  }
+
+  // Move to the next roller (wraps back to the first player)
+  rollerIndex = (rollerIndex + 1) % players.length;
+
+  // If the game just finished, add a final message
+  if (ended && gameOver) {
+    message += " That was the final round!";
+  }
+
+  render();
+}
+
+/* =========================================================
+   BANKING
+   ========================================================= */
+
+// Bank every player whose checkbox is checked
+function bankSelected() {
+  if (roundOver || gameOver || rollCount === 0) return;
+
+  const boxes = document.querySelectorAll(".bank-checkbox");
+  let bankedNames = [];
+
+  for (let i = 0; i < boxes.length; i++) {
+    const player = players[i];
+    // Only bank checked players who haven't banked yet this round
+    if (boxes[i].checked && !player.banked) {
+      player.score += pot;     // add the pot to their score (the pot stays!)
+      player.banked = true;
+      bankedNames.push(player.name);
+    }
+  }
+
+  if (bankedNames.length === 0) {
+    message = "Check at least one player who hasn't banked yet.";
+    render();
+    return;
+  }
+
+  message = bankedNames.join(", ") + " banked " + pot + " points!";
+
+  // If everyone has banked, the round is over
+  let everyoneBanked = true;
+  for (let i = 0; i < players.length; i++) {
+    if (!players[i].banked) everyoneBanked = false;
+  }
+  if (everyoneBanked) {
+    endRound("Everyone has banked. The round is over!");
+    if (gameOver) message += " That was the final round!";
+  }
+
+  render();
+}
+
+/* =========================================================
+   DRAWING THE SCREEN
+   render() reads the game state and updates what you see.
+   ========================================================= */
+
+// Makes sure player names can't break the page's HTML
+function escapeHtml(text) {
+  const div = document.createElement("div");
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function render() {
+  // Top info bar
+  document.getElementById("round-display").textContent = currentRound + " / " + totalRounds;
+  document.getElementById("pot-display").textContent = pot;
+  document.getElementById("roller-display").textContent =
+    (roundOver || gameOver) ? "—" : players[rollerIndex].name;
+
+  document.getElementById("message").textContent = message;
+
+  // Scoreboard rows
+  let rows = "";
+  for (let i = 0; i < players.length; i++) {
+    const p = players[i];
+    const isActive = (i === rollerIndex && !roundOver && !gameOver);
+    // Disable the checkbox if they already banked or the round is over
+    const disabled = (p.banked || roundOver || gameOver || rollCount === 0) ? "disabled" : "";
+
+    rows += '<tr class="' + (isActive ? "active-player" : "") + '">' +
+      '<td><input type="checkbox" class="bank-checkbox" ' + disabled + '></td>' +
+      '<td>' + escapeHtml(p.name) + (isActive ? " 🎲" : "") + '</td>' +
+      '<td>' + p.score + '</td>' +
+      '<td>' + (p.banked ? '<span class="banked-tag">Banked</span>' : "In") + '</td>' +
+      '</tr>';
+  }
+  document.getElementById("scoreboard").innerHTML = rows;
+
+  // Buttons
+  document.getElementById("roll-btn").disabled = (roundOver || gameOver);
+  document.getElementById("bank-btn").disabled = (roundOver || gameOver || rollCount === 0);
+
+  // Show "Next Round" only between rounds
+  document.getElementById("next-btn").classList.toggle("hidden", !(roundOver && !gameOver));
+
+  // Game over: show the winner(s)
+  document.getElementById("new-game-btn").classList.toggle("hidden", !gameOver);
+  if (gameOver) {
+    showWinner();
+  }
+}
+
+// Find the highest score and announce the winner (or a tie)
+function showWinner() {
+  let highest = -1;
+  for (let i = 0; i < players.length; i++) {
+    if (players[i].score > highest) highest = players[i].score;
+  }
+
+  let winners = [];
+  for (let i = 0; i < players.length; i++) {
+    if (players[i].score === highest) winners.push(players[i].name);
+  }
+
+  const text = (winners.length === 1)
+    ? "🏆 " + winners[0] + " wins with " + highest + " points!"
+    : "🏆 It's a tie between " + winners.join(" and ") + " with " + highest + " points!";
+
+  document.getElementById("message").textContent = message + "  " + text;
+}
+</script>
+</body>
+</html>
