@@ -78,6 +78,13 @@
     color: #c27a00; 
   }
 
+  .roll-count {
+    text-align: center;
+    margin: 0;
+    font-weight: bold;
+    color: #555;
+  }
+
   .dice-area { text-align: center; margin: 20px 0; }
 
   @keyframes myAnimation {  
@@ -154,6 +161,9 @@
         <div class="value pot-value" id="pot-display"></div>
       </div>
     </div>
+
+    <!-- Count of rolls completed in this round -->
+    <div class="roll-count">Rolls this round: <span id="roll-count-display">0</span></div>
 
     <!-- The two dice -->
     <div class="dice-area">
@@ -427,6 +437,7 @@ function render() {
   // Top info bar
   document.getElementById("round-display").textContent = currentRound + " / " + totalRounds;
   document.getElementById("pot-display").textContent = pot;
+  document.getElementById("roll-count-display").textContent = rollCount;
   document.getElementById("roller-display").textContent =
     (roundOver || gameOver) ? "—" : players[rollerIndex].name;
 
