@@ -84,6 +84,8 @@
     font-weight: bold;
     color: #555;
   }
+  .roll-count.safe { color: #2f9e5a; }
+  .roll-count.warning { color: #c27a00; }
 
   .dice-area { text-align: center; margin: 20px 0; }
 
@@ -163,7 +165,7 @@
     </div>
 
     <!-- Count of rolls completed in this round -->
-    <div class="roll-count">Rolls this round: <span id="roll-count-display">0</span></div>
+    <div class="roll-count safe" id="roll-count-indicator">Rolls this round: <span id="roll-count-display">0</span></div>
 
     <!-- The two dice -->
     <div class="dice-area">
@@ -437,6 +439,9 @@ function render() {
   // Top info bar
   document.getElementById("round-display").textContent = currentRound + " / " + totalRounds;
   document.getElementById("pot-display").textContent = pot;
+  const rollCountIndicator = document.getElementById("roll-count-indicator");
+  rollCountIndicator.classList.toggle("safe", rollCount < 3);
+  rollCountIndicator.classList.toggle("warning", rollCount >= 3);
   document.getElementById("roll-count-display").textContent = rollCount;
   document.getElementById("roller-display").textContent =
     (roundOver || gameOver) ? "—" : players[rollerIndex].name;
