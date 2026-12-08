@@ -302,6 +302,14 @@ function rollOneDie() {
   return Math.floor(Math.random() * 6) + 1;
 }
 
+// Move forward to the next player who has not banked this round
+function moveToNextUnbankedPlayer() {
+  for (let i = 0; i < players.length; i++) {
+    rollerIndex = (rollerIndex + 1) % players.length;
+    if (!players[rollerIndex].banked) return;
+  }
+}
+
 function rollDice() {
   if (roundOver || gameOver) return;
 
@@ -343,8 +351,12 @@ function rollDice() {
     }
   }
 
-  // Move to the next roller (wraps back to the first player)
-  rollerIndex = (rollerIndex + 1) % players.length;
+  // Move to the next eligible roller, or keep the existing round-end rotation
+  if (roundOver) {
+    rollerIndex = (rollerIndex + 1) % players.length;
+  } else {
+    moveToNextUnbankedPlayer();
+  }
 
   // If the game just finished, add a final message
   if (ended && gameOver) {
@@ -391,6 +403,9 @@ function bankSelected() {
   if (everyoneBanked) {
     endRound("Everyone has banked. The round is over!");
     if (gameOver) message += " That was the final round!";
+  } else if (players[rollerIndex].banked) {
+    // A player who banks on their turn gives the dice to the next eligible player
+    moveToNextUnbankedPlayer();
   }
 
   render();
